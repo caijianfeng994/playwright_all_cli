@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import re
 import sys
 from pathlib import Path
@@ -29,20 +28,11 @@ HEADING_ROUTE_RE = re.compile(r"^#{2,3}\s+(/[A-Za-z0-9][A-Za-z0-9_./:-]*)\s*$", 
 PAGE_DIR_RE = re.compile(r"src/pages/([A-Za-z0-9][A-Za-z0-9_-]*)/")
 VIEWS_DIR_RE = re.compile(r"src/views/([A-Za-z0-9][A-Za-z0-9_-]*)/")
 
-H5_ENVS = ("test", "stage", "online")
-_H5_ORIGIN_ENV = {
-    "test": "H5_TEST_ORIGIN",
-    "stage": "H5_STAGE_ORIGIN",
-    "online": "H5_ONLINE_ORIGIN",
+H5_HOST = {
+    "test": "https://7to12-test.yangcong345.com",
+    "stage": "https://7to12-stage.yangcong345.com",
+    "online": "https://7to12.yangcong345.com",
 }
-
-
-def h5_origin(env: str) -> str:
-    name = _H5_ORIGIN_ENV[env]
-    value = (os.environ.get(name) or "").strip().rstrip("/")
-    if not value:
-        raise RuntimeError(f"缺少环境变量 {name}。Skill 不内置业务域名。")
-    return value
 
 # 已用 web_cli 打开验证过的 C 端仓；其它仓仍可出现在候选里，但不能无证据当现行入口
 PREFERRED_REPOS = ("payment", "revenue-resident-page")
@@ -178,7 +168,7 @@ def assemble_full_path(repo: str, route: str) -> str:
 
 
 def assemble_url(env: str, full_path: str) -> str:
-    host = h5_origin(env)
+    host = H5_HOST[env]
     path = full_path if full_path.startswith("/") else "/" + full_path
     return host + path
 
@@ -278,7 +268,7 @@ def resolve_query(client: CodewikiMcpClient, query: str, known_repos: set[str]) 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="按功能名从 CodeWiki 解析 C 端 H5 全量 URL")
     parser.add_argument("--query", action="append", required=True, help="功能名，可重复")
-    parser.add_argument("--env", choices=H5_ENVS, default="test")
+    parser.add_argument("--env", choices=sorted(H5_HOST), default="test")
     parser.add_argument("--output", "-o", help="写入 JSON")
     parser.add_argument("--mcp-url", help="覆盖 CodeWiki MCP 地址")
     parser.add_argument("--user-id", help="可选，写入 rawUrl 的 userId（仍不含 token）")

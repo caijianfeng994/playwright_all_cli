@@ -1,6 +1,6 @@
 # Web CLI · ETS 埋点验收（含 Redis 造数联动）
 
-用户要求验证埋点、ETS 实时日志、事件属性、飞书埋点表时使用。与独立技能 `.claude/skills/ets-tracking-verify/` 配合。依赖特定业务态时，先按 `ops-ass/SKILL.md` 准备数据。
+用户要求验证埋点、ETS 实时日志、事件属性、飞书埋点表时使用。与独立技能 `.claude/skills/ets-tracking-verify/` 配合；**造数依赖活动态时，必须先走 `ops-ass/reference/redis-special-scenario.md`。**
 
 ## 何时启用
 
@@ -45,9 +45,18 @@ onion-cli user device list <userId>
 
 记录在线 `deviceId`。实时日志里顶层 `userId` 常为空，靠 `data.u_user` / `device` 关联。
 
-### 3. 业务态准备（埋点依赖活动态时）
+### 3. Redis 造数（埋点依赖活动态时强制）
 
-按 `ops-ass/SKILL.md`：根据你的业务场景造数。准备完成并用业务读接口验收后，再打开页面触发埋点。本套件不附带造数脚本。
+打卡页曝光/点击携带的状态、可点天数、是否已打卡角标等，往往依赖服务端 Redis。按 `ops-ass/reference/redis-special-scenario.md`：
+
+1. **先搜代码**定位 key / db / prefix / value 语义（禁止猜）。
+2. 拨到目标态（第 N 天、`completed`、`activityEnd`）。
+3. 用业务 API（如 checkin）验收 `activityDay` / `days[].status`。
+4. 再打开页面触发埋点。
+
+已验证样例（1 元体验课 3 天打卡）见该 reference「已验证样例」与「拨态速查」。
+
+造数产物写入 `web-run-*/artifacts/`：`redis-*-before/after.json`、checkin 验收 JSON。
 
 ### 4. ETS 元数据
 
@@ -77,7 +86,7 @@ python3 "$SKILL/scripts/device_ui.py" tap-text --text '知道了' --optional
 # 再按埋点 TC 走到目标页点击，截图后立刻 query_event_logs.py
 ```
 
-C 端 H5：按 `ops-ass/SKILL.md` 准备用户和登录态后再打开；可加 `fromPageName=` 便于验曝光属性。
+C 端 H5：`userUtil` → `buildH5UrlWithAppToken`；可加 `fromPageName=` 便于验曝光属性。
 
 ### 6. 查实时日志（必须带属性）
 
@@ -112,7 +121,7 @@ python3 "$SCRIPT" \
 ## 与 web-cli 总流程的衔接
 
 1. `web-cli` 识别「埋点验收」→ 读本 reference + `ets-tracking-verify`。
-2. 需要活动态 → `ops-ass/SKILL.md`。
+2. 需要活动态 → `ops-ass` + `redis-special-scenario.md` 造数。
 3. `ensure_bluestacks_adb` + `device_ui.py` 自执行触发（失败再退 `playwright-cli` / 人工）。
 4. 字段结果写入 `web-run-*/artifacts/` 与报告；UI 主流程若同时跑了，仍走 `genr-report`。
 

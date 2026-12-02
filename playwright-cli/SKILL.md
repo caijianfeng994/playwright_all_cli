@@ -153,26 +153,100 @@ playwright-cli sessionstorage-delete step
 playwright-cli sessionstorage-clear
 ```
 
-### 登录与 H5 打开
+### Shadow 自动登录
 
-登录态、用户身份和业务造数按 `ops-ass/SKILL.md`：根据你的业务场景造数。本套件不附带登录脚本或账号。
+当要打开以下 Shadow 页面时，必须在打开浏览器前自动调用 `.claude/skills/web_cli/tokenUtil.py` 获取对应环境 token 并生成 Playwright storage state。不要要求用户手动提供 token，也不要把 token 打印到终端或最终回复。
 
-打开页面前不要打印 token。报告只写 host、path、`userId`、环境。
+若页面属于 APP运营平台 / `onion-backstage`，或测试用例提到菜单层级、三方订单管理、通用三方、抖店、渠道投放等菜单，**REQUIRED SUB-SKILL:** Use `shadow-path` to resolve the menu hierarchy and route before executing `playwright-cli` steps. Execute the test case against the route from `shadow-path`, then verify the opened page with `snapshot` before continuing.
 
-若页面属于运营平台或测试提到菜单层级，**REQUIRED SUB-SKILL:** Use `shadow-path`。先定位菜单路径，再 `goto`，并用 `snapshot` 核对页面。
+- 测试环境：`https://shadow-test.yangcong345.com/shadow`，使用 `env="test"`
+- 预发布环境：`https://shadow-stage.yangcong345.com/shadow`，使用 `env="stage"`
+- 线上环境：`https://shadow.yangcong345.com/shadow`，使用 `env="online"`
 
-C 端 H5 只有功能名时，先按 `codewiki-h5` 拼出 URL，再打开。路由不唯一不得 `goto`。
+推荐流程：
+
+```bash
+python - <<'PY'
+import importlib.util
+import json
+from pathlib import Path
+
+module_path = Path(".claude/skills/web_cli/tokenUtil.py").resolve()
+spec = importlib.util.spec_from_file_location("tokenUtil", module_path)
+module = importlib.util.module_from_spec(spec)
+assert spec and spec.loader
+spec.loader.exec_module(module)
+
+target_url = "https://shadow-test.yangcong345.com/shadow/#/"
+if "shadow-stage.yangcong345.com" in target_url:
+    env = "stage"
+elif "shadow.yangcong345.com" in target_url:
+    env = "online"
+else:
+    env = "test"
+
+state = module.getShowTokenStorageState(env=env)
+Path("exports/.shadow_storage_state.json").write_text(
+    json.dumps(state, ensure_ascii=False),
+    encoding="utf-8",
+)
+PY
+playwright-cli open --browser=chrome
+playwright-cli state-load exports/.shadow_storage_state.json
+playwright-cli goto 'https://shadow-test.yangcong345.com/shadow/#/'
+```
+
+如果用户提供的是 stage、online 或更深的 Shadow 路由，`target_url` 和最后一步 `goto` 都使用用户提供的原始 URL。截图或操作完成后删除 `exports/.shadow_storage_state.json`，避免 token 留在工作区。
+
+### C 端 H5 自动拼接 App Token
+
+打开 C 端 H5（如 `7to12-test.yangcong345.com/revenue-resident-page/...`、福利页、活动页、payment 我的页）时：
+
+1. **用户只给功能名、没有完整 URL**：先按 `codewiki-h5` 用 CodeWiki 查出路由并拼出 `rawUrl`（host + `/{repo}` + 页面 path）。会话未注册 CodeWiki 工具时执行 `python .claude/skills/web_cli/codewiki-h5/scripts/resolve_h5_routes.py --query "<功能名>" --env test`。路由不唯一不得 `goto`。
+2. 再调用 `tokenUtil.buildH5UrlWithAppToken()`：内部走 `getAppToken(userId, env)`，把结果写入查询参数 `token`（`Bearer <jwt>`，空格编码为 `%20`）。不要要求用户手动贴 token，也不要把完整 token 打印到终端、报告或最终回复。
+
+环境按 host 推断：
+
+- `7to12-test.yangcong345.com` → `env="test"`
+- `7to12-stage.yangcong345.com` → `env="stage"`
+- `7to12.yangcong345.com` → `env="online"`
+
+`userId` 必须先按 `web_cli` 总入口「解析 userId」用 `.claude/skills/web_cli/ops-ass/userUtil.py` 得到：已是 id 则直接用；手机号用 `phoneUserInfo`；用户名用 `nameUserInfo`；允许新建时用 `userCheckPhone` / `userCheckName`。URL 已带合法 `userId` / `user` / `sojumpparm` 时可直接用。禁止在已有手机号或用户名时向用户追问 `userId`。后台 `7to12-*/backend/zlb` 与 Shadow 页面不走本流程。
+
+```bash
+python - <<'PY'
+import importlib.util
+from pathlib import Path
+
+module_path = Path(".claude/skills/web_cli/tokenUtil.py").resolve()
+spec = importlib.util.spec_from_file_location("tokenUtil", module_path)
+module = importlib.util.module_from_spec(spec)
+assert spec and spec.loader
+spec.loader.exec_module(module)
+
+raw_url = "https://7to12-test.yangcong345.com/revenue-resident-page/welfare-index?userId=6a97e5f5794e610001730042"
+opened = module.buildH5UrlWithAppToken(raw_url)
+Path("exports/.h5_open_url.txt").write_text(opened, encoding="utf-8")
+print("H5 URL ready")
+PY
+playwright-cli open --browser=chrome
+playwright-cli goto "$(cat exports/.h5_open_url.txt)"
+```
+
+打开完成后删除 `exports/.h5_open_url.txt`。报告只写 host、path、`userId`、环境，不写 `token` 明文。
 
 ### Shadow APP运营平台路径
 
 执行 APP运营平台测试用例时，先从 `shadow-path` 匹配菜单行，再使用完整路径打开页面：
 
 ```bash
-playwright-cli goto 'https://<shadow-host><菜单路径>'
+playwright-cli goto 'https://shadow-test.yangcong345.com/onion-backstage/revenue/channelManager/commonOrder'
 playwright-cli snapshot
 ```
 
-报告中记录 `一级菜单 / 二级菜单 / 三级菜单 / 路径`。业务数据按 `ops-ass/SKILL.md` 准备。
+报告中记录 `一级菜单 / 二级菜单 / 三级菜单 / 路径`。例如「通用三方」对应 `三方订单管理 / 通用三方 / - / /onion-backstage/revenue/channelManager/commonOrder`。非电商造数页「三方数据管理」对应 `三方订单管理 / 三方数据管理 / - / /onion-backstage/revenue/channelManager/outerDataManager`。不要改写为 `#/shadow-admin/...`。
+
+通用三方默认选中「电商平台」Tab。执行非电商用例前必须显式切换到「非电商平台」。非电商夹具必须先在三方数据管理上传成功，再回到本页非电商 Tab 验证。
 
 ### Network
 

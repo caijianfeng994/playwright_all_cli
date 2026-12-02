@@ -7,10 +7,10 @@ description: Use when testing Shadow APP运营平台 or onion-backstage pages, r
 
 ## 使用规则
 
-当测试用例、需求或页面地址涉及 `<shadow-test-host>/shadow/#/`、旧版 Shadow 运营平台、用户管理、商品中心、订单管理、售后管理、退款管理、发货管理、配置管理等场景时，先按本节查找菜单路径，再执行 `playwright-cli`。
+当测试用例、需求或页面地址涉及 `shadow-test.yangcong345.com/shadow/#/`、旧版 Shadow 运营平台、用户管理、商品中心、订单管理、售后管理、退款管理、发货管理、配置管理等场景时，先按本节查找菜单路径，再执行 `playwright-cli`。
 
 1. 根据用例中的页面、模块或菜单名，在下方表格定位 `一级菜单 / 二级菜单 / 三级菜单 / 路径`。
-2. 若 `路径` 非空，优先直接访问：`https://<shadow-test-host>{路径}`。
+2. 若 `路径` 非空，优先直接访问：`https://shadow-test.yangcong345.com{路径}`。
 3. 若用户提供 stage/online 环境，将 host 替换为对应 Shadow host，路径保持不变。
 4. 页面打开后必须用 `snapshot` 或 `document.body.innerText` 验证页面内容与菜单层级一致，再开始执行用例步骤。
 5. 本节路径来自旧版 Shadow 菜单接口，和下方 `# Shadow APP运营平台路径导航` 的 `/onion-backstage` 路径不是同一套路由，不要混用。
@@ -44,6 +44,17 @@ description: Use when testing Shadow APP运营平台 or onion-backstage pages, r
 - 页面可见字段优先；不够再用 Shadow 登录态请求后台 API，响应摘要入证据。
 - 报告中写明：数据来源 = `ops-ass` 或 `shadow-path:<菜单路径>`，避免 silently 混用未标注来源的夹具。
 
+## 组合商品上架后的审核
+
+上架确认后若提示「已提交审批，审批通过后才可上架」，继续在同一页处理，不要把待上架当成最终状态。
+
+1. 打开 `/shadow/#/shadow-admin/sku-group-good-manage`，切到页签「商品审核」。
+2. 按本次商品编号或名称找到审批状态为「待审核」的行。行操作是「去审批」。
+3. 审核页核对申请人为本次操作人、操作类型为上架、状态为待审核，再点「审批通过」。
+4. 回到商品审核列表，该行应为「通过」；立即上架时，全部商品列表状态应为「已上架」。
+
+只处理本次商品。不要点其他行的「去审批」。
+
 ## 快速路径
 
 | 场景 | 一级菜单 | 二级菜单 | 三级菜单 | 路径 |
@@ -54,7 +65,8 @@ description: Use when testing Shadow APP运营平台 or onion-backstage pages, r
 | 服务期管理 | 用户管理 | 服务期管理 | - | `/shadow/#/server-management/list` |
 | 菜单配置管理 | 工具管理 | 菜单配置管理 | - | `/shadow/#/shadow-admin/menu-config` |
 | 组合商品管理 | 商品中心 | 组合商品管理 | - | `/shadow/#/combination-product-management` |
-| 组合商品管理（新） | 商品中心 | 组合商品管理（新） | - | `/shadow/#/shadow-admin/sku-group-good-manage` |
+| 组合商品管理（新） | 商品中心 | 组合商品管理（新） | 商品审核页签 | `/shadow/#/shadow-admin/sku-group-good-manage` |
+| 组合商品去审批 | 商品中心 | 组合商品管理 | 商品审核 / 去审批 | `/shadow/#/shadow-admin/sku-group-combination-approval-info?id=<审核单id>&type=edit&disabled=true&approval=true` |
 | 组合商品分组管理 | 商品中心 | 组合商品分组管理 | - | `/shadow/#/shadow-admin/commodity-CommodityGroups?type=list&from=commodityGroup` |
 | 单品SKU | 商品中心 | SKU管理 | 单品SKU | `/shadow/#/shadow-admin/sku-management-single` |
 | 组合SKU | 商品中心 | SKU管理 | 组合SKU | `/shadow/#/sku-management-combile` |
@@ -70,8 +82,8 @@ description: Use when testing Shadow APP运营平台 or onion-backstage pages, r
 
 | 字段 | 内容 |
 |---|---|
-| 页面 URL | https://<shadow-test-host>/shadow/#/ |
-| 菜单来源 | https://<shadow-test-host>/api/shadow-user/menu-config/menus?platform=shadow |
+| 页面 URL | https://shadow-test.yangcong345.com/shadow/#/ |
+| 菜单来源 | https://shadow-test.yangcong345.com/api/shadow-user/menu-config/menus?platform=shadow |
 | 提取方式 | 使用测试环境登录态打开旧版 Shadow 页面后，通过菜单接口读取 `menus` 树并按 `children` 扁平化 |
 | 一级菜单数 | 21 |
 | 表格行数 | 108 |
@@ -193,10 +205,10 @@ description: Use when testing Shadow APP运营平台 or onion-backstage pages, r
 
 ## 使用规则
 
-当测试用例、需求或页面地址涉及 `<shadow-test-host>/onion-backstage`、APP运营平台、菜单层级、通用三方、抖店、三方订单管理等场景时，先按本 Skill 查找菜单路径，再执行 `playwright-cli`。
+当测试用例、需求或页面地址涉及 `shadow-test.yangcong345.com/onion-backstage`、APP运营平台、菜单层级、通用三方、抖店、三方订单管理等场景时，先按本 Skill 查找菜单路径，再执行 `playwright-cli`。
 
 1. 根据用例中的页面、模块或菜单名，在下方表格定位 `一级菜单 / 二级菜单 / 三级菜单 / 路径`。
-2. 若 `路径` 非空，优先直接访问：`https://<shadow-test-host>{路径}`。
+2. 若 `路径` 非空，优先直接访问：`https://shadow-test.yangcong345.com{路径}`。
 3. 若用户提供 stage/online 环境，将 host 替换为对应 Shadow host，路径保持不变。
 4. 若 `路径` 为 `-`，说明该行是分组节点，不是可直接访问页面；应点击对应菜单层级展开，再选择其子菜单。
 5. 页面打开后必须用 `snapshot` 或 `document.body.innerText` 验证面包屑/页面内容与菜单层级一致，再开始执行用例步骤。
@@ -225,8 +237,8 @@ description: Use when testing Shadow APP运营平台 or onion-backstage pages, r
 
 | 字段 | 内容 |
 |---|---|
-| 页面 URL | https://<shadow-test-host>/onion-backstage/revenue/channelManager/commonOrder |
-| 菜单来源 | https://<micro-app-host>/onion-backstage-menu/app-4c48bd3db16627172706.js |
+| 页面 URL | https://shadow-test.yangcong345.com/onion-backstage/revenue/channelManager/commonOrder |
+| 菜单来源 | https://micro-app-test.yangcong345.com/onion-backstage-menu/app-4c48bd3db16627172706.js |
 | 提取方式 | 使用 `.claude/skills/web_cli/` 打开页面后，解析已加载的 `onion-backstage-menu` 前端包菜单数组；动态运行时菜单以当前源码可解析层级为准 |
 | 一级菜单数 | 8 |
 | 表格行数 | 99 |

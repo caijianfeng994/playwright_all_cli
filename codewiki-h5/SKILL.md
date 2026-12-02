@@ -11,11 +11,11 @@ description: Use when Web UI tests need C-end H5 routes from a feature name via 
 
 满足任一条件即必须跑本 Skill：
 
-- 目标是 C 端 H5，且输入是功能名、页面名、App 入口名，而不是完整 path/URL
+- 目标是 C 端 H5（`7to12-*.yangcong345.com`），且输入是功能名、页面名、App 入口名，而不是完整 path/URL
 - 用户只给了短路由（如 `/welfare`），但未确认仓、部署前缀、是否现行页
 - 同一功能可能有多仓（如 `revenue-resident-page` 与 `middle-resident`），需要唯一确认后再打开
 
-用户已给出完整可打开 URL（含 host + 部署前缀 + 页面 path）时，不必再查 CodeWiki。登录态按 `ops-ass/SKILL.md` 准备。
+用户已给出完整可打开 URL（含 host + 部署前缀 + 页面 path）时，不必再查 CodeWiki；仍须走 `tokenUtil.buildH5UrlWithAppToken`。
 
 Shadow / `onion-backstage` / `/backend/zlb` **不走本 Skill**，走 `shadow-path`。
 
@@ -31,7 +31,7 @@ python .claude/skills/web_cli/codewiki-h5/scripts/resolve_h5_routes.py \
   --output "<run_dir>/h5-routes.json"
 ```
 
-多个功能名重复 `--query`。`CODEWIKI_MCP_URL` 与 `CODEWIKI_MCP_TOKEN` 必填，Skill 不内置地址或 token。`ok=false` 或路由不唯一时停止打开页面，列出候选，禁止猜测。
+多个功能名重复 `--query`。脚本默认连 `https://codewiki-mcp-inner.yc345.tv/api/mcp`，可用 `CODEWIKI_MCP_URL` / `CODEWIKI_MCP_TOKEN` 覆盖。`ok=false` 或路由不唯一时停止打开页面，列出候选，禁止猜测。
 
 禁止调用 GitNexus 图谱工具（`list_gitnexus_repos`、`get_route_graph`、`get_symbol_context` 等）替代本流程。禁止用本地仓扫描替代 CodeWiki。
 
@@ -43,7 +43,7 @@ python .claude/skills/web_cli/codewiki-h5/scripts/resolve_h5_routes.py \
 4. **拉路由**：对唯一仓调用 `get_wiki_route_reference`（`repo` 必填；`route` 传功能名或已命中的短 path）。需要页面全文时再 `get_wiki_page`。
 5. **取 path**：只采用 Wiki 中有证据的前端路由或 MPA 页面目录名，不得按中文名翻译成英文 path。
 6. **拼全量 URL**（见下节），写入报告：`feature`、`repo`、`wikiPageId`、`routePath`、`fullUrl`（不含 token）。
-7. **再交给打开流程**：按 `ops-ass/SKILL.md` 准备用户与登录态 → `playwright-cli goto`。
+7. **再交给打开流程**：解析 `userId` → `tokenUtil.buildH5UrlWithAppToken(fullUrl)` → `playwright-cli goto`。
 
 ## 全量 URL 拼接
 
@@ -51,9 +51,9 @@ python .claude/skills/web_cli/codewiki-h5/scripts/resolve_h5_routes.py \
 
 | env | host |
 |---|---|
-| test | `https://<h5-test-host>` |
-| stage | `https://<h5-stage-host>` |
-| online | `https://<h5-online-host>` |
+| test | `https://7to12-test.yangcong345.com` |
+| stage | `https://7to12-stage.yangcong345.com` |
+| online | `https://7to12.yangcong345.com` |
 
 部署前缀：C 端 H5 的站点前缀一般是 `/{wikiRepo}`。Wiki 里 vue-router 的 path 若已带该前缀则不要再拼一层。
 
@@ -63,7 +63,7 @@ python .claude/skills/web_cli/codewiki-h5/scripts/resolve_h5_routes.py \
 | `revenue-resident-page` | MPA：`/{repo}/{page}` | 页面 `welfare-index` → `/revenue-resident-page/welfare-index` |
 | `middle-resident` | SPA：`/{repo}{route}` | `/purchase-history` → `/middle-resident/purchase-history` |
 
-打开前按 `ops-ass/SKILL.md` 准备 `userId` 和登录态。不要手写 token。
+打开前查询参数至少带 `userId`（由 `userUtil` 解析）。`token` / `user` / `sojumpparm` 由 `buildH5UrlWithAppToken` 写入，不要手写 token。
 
 ## 打开后校验
 
