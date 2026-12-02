@@ -9,12 +9,11 @@ import ssl
 from typing import Any
 from urllib.request import Request, urlopen
 
-DEFAULT_MCP_URL = "https://codewiki-mcp-inner.yc345.tv/api/mcp"
-DEFAULT_TOKEN = "cw_mcp_LHoL-ypJxy9dyS0SGzINc3WidzzyudNJf_zA2yse3rc"
-
-
-def env_or(name: str, default: str) -> str:
-    return (os.getenv(name) or default).strip()
+def require_env(name: str) -> str:
+    value = (os.getenv(name) or "").strip()
+    if not value:
+        raise RuntimeError(f"缺少环境变量 {name}。Skill 不内置密钥或内部域名。")
+    return value
 
 
 def _parse_body(raw: str) -> Any:
@@ -29,8 +28,8 @@ def _parse_body(raw: str) -> Any:
 
 class CodewikiMcpClient:
     def __init__(self, *, mcp_url: str | None = None, token: str | None = None) -> None:
-        self.mcp_url = env_or("CODEWIKI_MCP_URL", mcp_url or DEFAULT_MCP_URL)
-        raw_token = env_or("CODEWIKI_MCP_TOKEN", token or DEFAULT_TOKEN)
+        self.mcp_url = (mcp_url or require_env("CODEWIKI_MCP_URL")).strip()
+        raw_token = (token or require_env("CODEWIKI_MCP_TOKEN")).strip()
         self.token = raw_token[7:].strip() if raw_token.lower().startswith("bearer ") else raw_token
         self._session_id: str | None = None
         self._next_id = 1
